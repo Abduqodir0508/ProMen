@@ -105,6 +105,14 @@ export default function Admin() {
         method: 'POST',
         headers: getAuthHeaders(code),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setAuthenticated(false);
+        setAuthError(
+          'Backend server (VITE_API_URL) ulanmagan. Vercel Environment Variables ga Render backend havolasini qo‘shing.'
+        );
+        return;
+      }
       if (!res.ok) {
         sessionStorage.removeItem('promen_admin_code');
         setAuthenticated(false);
