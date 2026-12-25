@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#F1ECE2"/>
+  <ellipse cx="200" cy="276" rx="112" ry="12" fill="#E5DFD3"/>
+  <path d="M110 232c0-54 40-96 90-96s90 42 90 96H110z" fill="#C9BFA9" stroke="#171717" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M106 232h188c18 0 34 10 40 22-46 12-94 16-134 16s-88-4-110-16c4-12 10-22 16-22z" fill="#1F1F1F"/>
+  <circle cx="200" cy="134" r="6" fill="#171717"/>
+  <text x="200" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3" fill="#6E6A63">PROMEN • KEPKA</text>
+</svg>

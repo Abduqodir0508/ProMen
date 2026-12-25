@@ -1,0 +1,14 @@
+{
+  "name": "promen-uz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ProMen (@promen_uz) Telegram Store - Bot, Express API & React Mini App",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:bot": "npm --prefix bot run dev",
+    "dev:client": "npm --prefix client run dev",
+    "seed": "npm --prefix server run seed",
+    "build:client": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  }
+}

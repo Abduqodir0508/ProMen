@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#F1ECE2"/>
+  <path d="M136 108l32-16c16 14 48 14 64 0l32 16 46 42-30 34-24-16v130H144V168l-24 16-30-34 46-42z" fill="#FCFBF8" stroke="#171717" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M168 92c14 18 50 18 64 0" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+  <text x="200" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="4" fill="#171717">PROMEN</text>
+  <text x="200" y="60" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3" fill="#6E6A63">PROMEN • FUTBOLKA</text>
+</svg>

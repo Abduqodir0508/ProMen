@@ -1,0 +1,86 @@
+export const starterProducts = [
+  {
+    name: 'ProMen Bone Runner',
+    description:
+      'Yumshoq sut rangli zamonaviy krossovka. Nafas oladigan to‘r va yengil EVA taglik — kunlik yurish uchun ideal.',
+    price: 490000,
+    category: 'Poyabzal',
+    sizes: ['40', '41', '42', '43', '44', '45'],
+    image: '/images/shoe-bone.svg',
+    watermarkLabel: 'BONE',
+    inStock: true,
+    featured: true,
+  },
+  {
+    name: 'Sand Suede Sneaker',
+    description:
+      'Qum rangli zamsh va charm uyg‘unligidagi minimalist krossovka. Klassik va sport uslubiga birdek mos.',
+    price: 540000,
+    category: 'Poyabzal',
+    sizes: ['40', '41', '42', '43', '44', '45'],
+    image: '/images/shoe-sand.svg',
+    watermarkLabel: 'SAND',
+    inStock: true,
+    featured: true,
+  },
+  {
+    name: 'Charcoal Classic Low',
+    description:
+      'To‘q grafit rangli kundalik poyabzal. Mustahkam rezina taglik va qulay ichki qoplama.',
+    price: 520000,
+    category: 'Poyabzal',
+    sizes: ['40', '41', '42', '43', '44', '45'],
+    image: '/images/shoe-charcoal.svg',
+    watermarkLabel: 'NOIR',
+    inStock: true,
+    featured: false,
+  },
+  {
+    name: 'Stone Comfort Sportivka',
+    description:
+      'Yuqori sifatli ikki ip paxtadan tikilgan tosh rangli sport kostyumi. Shaklini yo‘qotmaydi va qulay o‘tiradi.',
+    price: 430000,
+    category: 'Sportivkalar',
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    image: '/images/tracksuit-stone.svg',
+    watermarkLabel: 'STONE',
+    inStock: true,
+    featured: true,
+  },
+  {
+    name: 'Graphite Tech Tracksuit',
+    description:
+      'Zamonaviy erkin bichimli sportivka to‘plami. Yengil, issiq saqlovchi va kundalik kiyish uchun juda qulay.',
+    price: 465000,
+    category: 'Sportivkalar',
+    sizes: ['M', 'L', 'XL', 'XXL'],
+    image: '/images/tracksuit-graphite.svg',
+    watermarkLabel: 'TECH',
+    inStock: true,
+    featured: false,
+  },
+  {
+    name: 'Minimalist Sand Kepka',
+    description:
+      '100% tabiiy paxta matodan tayyorlangan klassik kepka. Orqa qismi metall qisqich bilan sozlanadi.',
+    price: 115000,
+    category: 'Kepka & Shapka',
+    sizes: ['Universal'],
+    image: '/images/cap-sand.svg',
+    watermarkLabel: 'SHAPKA',
+    inStock: true,
+    featured: true,
+  },
+  {
+    name: 'Ivory Merino Sviter',
+    description:
+      'Yumshoq trikotaj va merinos jun aralashmasidan to‘qilgan minimalist sviter. Sovuq kunlar uchun qulay tanlov.',
+    price: 340000,
+    category: 'Sviter',
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    image: '/images/sweater-ivory.svg',
+    watermarkLabel: 'SVITER',
+    inStock: true,
+    featured: true,
+  },
+];

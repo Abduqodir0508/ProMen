@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <radialGradient id="studio" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FCFBF8"/>
+      <stop offset="100%" stop-color="#EFEAE0"/>
+    </radialGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#171717" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="600" height="600" fill="url(#studio)"/>
+  <ellipse cx="300" cy="422" rx="164" ry="16" fill="#DED7C8"/>
+  <g filter="url(#shadow)">
+    <path d="M164 352c0-82 60-144 136-144s136 62 136 144H164z" fill="#CBBFA9" stroke="#171717" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M158 352h284c28 0 52 16 60 34-68 18-140 24-202 24s-132-6-164-24c6-18 14-34 22-34z" fill="#171717"/>
+    <circle cx="300" cy="204" r="8" fill="#171717"/>
+  </g>
+</svg>

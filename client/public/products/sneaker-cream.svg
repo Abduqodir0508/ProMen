@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#F1ECE2"/>
+  <ellipse cx="200" cy="308" rx="124" ry="14" fill="#E5DFD3"/>
+  <path d="M78 260c0-18 14-34 34-36l46-4 38-52c8-11 22-14 34-7l62 36c14 8 24 23 26 40l4 27c2 14-9 26-23 26H102c-13 0-24-11-24-24v-6z" fill="#FCFBF8" stroke="#171717" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M78 268h244v14c0 8-7 14-15 14H93c-8 0-15-6-15-14v-14z" fill="#1F1F1F"/>
+  <path d="M174 196l34 18M188 182l34 18M202 168l32 17" stroke="#6E6A63" stroke-width="4" stroke-linecap="round"/>
+  <text x="200" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3" fill="#6E6A63">PROMEN • POYABZAL</text>
+</svg>

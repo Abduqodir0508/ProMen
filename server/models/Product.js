@@ -1,0 +1,56 @@
+import mongoose from 'mongoose';
+
+const productSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    category: {
+      type: String,
+      required: true,
+      enum: ['Poyabzal', 'Sportivkalar', 'Kepka & Shapka', 'Sviter'],
+    },
+    sizes: {
+      type: [String],
+      default: [],
+    },
+    image: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    watermarkLabel: {
+      type: String,
+      default: '',
+      trim: true,
+      uppercase: true,
+    },
+    inStock: {
+      type: Boolean,
+      default: true,
+    },
+    featured: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const Product = mongoose.model('Product', productSchema);
+
+export default Product;

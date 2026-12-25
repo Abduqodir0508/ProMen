@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#F1ECE2"/>
+  <path d="M140 105l28-15c18 12 46 12 64 0l28 15 44 38-26 38-22-14v128H144V167l-22 14-26-38 44-38z" fill="#DCD4C6" stroke="#171717" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M168 90c14 16 50 16 64 0" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+  <line x1="200" y1="106" x2="200" y2="295" stroke="#6E6A63" stroke-width="3" stroke-dasharray="6 6"/>
+  <text x="200" y="60" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="3" fill="#6E6A63">PROMEN • SPORTIVKA</text>
+</svg>
