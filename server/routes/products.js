@@ -3,19 +3,42 @@ import path from 'path';
 import express from 'express';
 import mongoose from 'mongoose';
 import Product from '../models/Product.js';
+import { connectDB } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { uploadsDir } from '../middleware/upload.js';
 import { starterProducts } from '../seedData.js';
 
 const router = express.Router();
 
+async function ensureDBOr503(res) {
+  try {
+    await connectDB();
+    return true;
+  } catch (err) {
+    res.status(503).json({
+      error: `Ma’lumotlar bazasiga (MongoDB) ulanib bo‘lmadi: ${err.message}`,
+    });
+    return false;
+  }
+}
+
+function validateObjectId(id, res) {
+  if (!mongoose.isValidObjectId(id)) {
+    res.status(400).json({ error: 'Noto‘g‘ri mahsulot ID formati' });
+    return false;
+  }
+  return true;
+}
+
 // GET /api/products?category=...&search=...&all=true
 router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
 
-    // Graceful fallback if MongoDB is temporarily unreachable
-    if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectDB();
+    } catch {
+      // Graceful fallback to starter catalog if DB is temporarily unreachable
       let fallback = starterProducts.map((item, idx) => ({
         ...item,
         _id: `starter-${idx + 1}`,
@@ -62,6 +85,9 @@ router.get('/', async (req, res) => {
 
 // GET /api/products/:id
 router.get('/:id', async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!validateObjectId(req.params.id, res)) return;
+
   try {
     const product = await Product.findById(req.params.id);
     if (!product) {
@@ -75,6 +101,8 @@ router.get('/:id', async (req, res) => {
 
 // POST /api/products (Admin)
 router.post('/', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+
   try {
     const {
       name,
@@ -126,6 +154,8 @@ router.post('/', requireAdmin, async (req, res) => {
 
 // POST /api/products/from-bot (Admin forward-to-create from Telegram)
 router.post('/from-bot', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+
   try {
     const { name, description, price, category, imageUrl, sizes } = req.body;
 
@@ -133,7 +163,6 @@ router.post('/from-bot', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Nomi, kategoriyasi va rasm havolasi majburiy' });
     }
 
-    // Download Telegram photo locally into server/uploads/
     const imgRes = await fetch(imageUrl);
     if (!imgRes.ok) {
       throw new Error('Telegram rasmini yuklab bo‘lmadi');
@@ -171,6 +200,9 @@ router.post('/from-bot', requireAdmin, async (req, res) => {
 
 // PUT /api/products/:id (Admin)
 router.put('/:id', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!validateObjectId(req.params.id, res)) return;
+
   try {
     const updates = { ...req.body };
 
@@ -202,8 +234,35 @@ router.put('/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// PATCH /api/products/:id (Toggle or set inStock)
+router.patch('/:id', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!validateObjectId(req.params.id, res)) return;
+
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ error: 'Mahsulot topilmadi' });
+    }
+
+    if (req.body && typeof req.body.inStock === 'boolean') {
+      product.inStock = req.body.inStock;
+    } else {
+      product.inStock = !product.inStock;
+    }
+
+    await product.save();
+    res.json(product);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PATCH /api/products/:id/toggle (Admin)
 router.patch('/:id/toggle', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!validateObjectId(req.params.id, res)) return;
+
   try {
     const product = await Product.findById(req.params.id);
     if (!product) {
@@ -220,6 +279,9 @@ router.patch('/:id/toggle', requireAdmin, async (req, res) => {
 
 // DELETE /api/products/:id (Admin)
 router.delete('/:id', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!validateObjectId(req.params.id, res)) return;
+
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) {

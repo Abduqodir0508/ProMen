@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Minus, Plus, Trash2, CheckCircle2, ArrowLeft, ShoppingBag } from 'lucide-react';
-import { formatUZS, getImageUrl, getTelegramWebApp, UZBEKISTAN_REGIONS } from '../utils/format';
+import { formatUZS, getImageUrl, getTelegramWebApp, UZBEKISTAN_REGIONS, apiUrl } from '../utils/format';
 
 export default function CartDrawer({
   isOpen,
@@ -55,7 +55,7 @@ export default function CartDrawer({
       const tg = getTelegramWebApp();
       const user = tg?.initDataUnsafe?.user;
 
-      const res = await fetch('/api/orders', {
+      const res = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -98,15 +98,17 @@ export default function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]"
       onClick={handleClose}
     >
       <div
-        className="flex h-full w-full max-w-md flex-col border-l"
+        className="flex h-[100dvh] w-full max-w-md flex-col sm:border-l sm:rounded-l-3xl"
         style={{
           backgroundColor: 'var(--bg-secondary)',
           borderColor: 'var(--border-hairline)',
           color: 'var(--text-primary)',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
         onClick={(e) => e.stopPropagation()}
       >

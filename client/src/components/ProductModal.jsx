@@ -77,7 +77,7 @@ export default function ProductModal({ product, onClose, onAddToCart }) {
               color: product.inStock ? 'var(--text-primary)' : '#991B1B',
             }}
           >
-            {product.inStock ? 'Sotuvda bor' : 'Hozircha tugagan'}
+            {product.inStock ? 'Qoldi • Sotuvda bor' : 'Qolmadi'}
           </span>
         </div>
 

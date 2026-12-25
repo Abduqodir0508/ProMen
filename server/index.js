@@ -3,8 +3,8 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
-import mongoose from 'mongoose';
 
+import { connectDB, getDBStatus } from './db.js';
 import productRoutes from './routes/products.js';
 import orderRoutes from './routes/orders.js';
 import uploadRoutes from './routes/upload.js';
@@ -36,15 +36,26 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(uploadsDir));
 
 // Health check
-app.get('/api/health', (_req, res) => {
-  res.json({
-    ok: true,
+app.get('/api/health', async (_req, res) => {
+  const status = getDBStatus();
+  if (!status.connected) {
+    try {
+      await connectDB();
+    } catch {
+      // status will reflect failure
+    }
+  }
+  const latest = getDBStatus();
+  res.status(latest.connected ? 200 : 503).json({
+    ok: latest.connected,
     service: 'ProMen (@promen_uz) API',
-    dbState: mongoose.connection.readyState,
+    dbState: latest.readyState,
+    dbConnected: latest.connected,
+    dbError: latest.lastError || null,
   });
 });
 
-// Admin verification (supports both Telegram initData and Passcode)
+// Admin verification
 app.post('/api/admin/verify', requireAdmin, (req, res) => {
   res.json({ ok: true, auth: req.adminAuth });
 });
@@ -88,17 +99,11 @@ async function autoSeedIfEmpty() {
 }
 
 async function startServer() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri || uri.includes('username:password')) {
-    console.warn('[MongoDB] MONGODB_URI .env faylida sozlanmagan!');
-  } else {
-    try {
-      await mongoose.connect(uri);
-      console.log('[MongoDB] Muvaffaqiyatli ulandi');
-      await autoSeedIfEmpty();
-    } catch (err) {
-      console.error('[MongoDB] Ulanishda xato:', err.message);
-    }
+  try {
+    await connectDB();
+    await autoSeedIfEmpty();
+  } catch (err) {
+    console.warn('[Server] MongoDB ulanmasdan ishga tushdi:', err.message);
   }
 
   app.listen(PORT, () => {

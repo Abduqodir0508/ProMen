@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Truck, Phone, ShoppingBag, Check } from 'lucide-react';
-import { CATEGORIES, formatUZS, getImageUrl, getTelegramWebApp } from '../utils/format';
+import { CATEGORIES, formatUZS, getImageUrl, getTelegramWebApp, apiUrl } from '../utils/format';
 import HeroShowcase from '../components/HeroShowcase';
 import ProductModal from '../components/ProductModal';
 import CartDrawer from '../components/CartDrawer';
@@ -38,7 +38,7 @@ export default function Storefront() {
     try {
       const tg = getTelegramWebApp();
       const user = tg?.initDataUnsafe?.user;
-      await fetch('/api/analytics/visit', {
+      await fetch(apiUrl('/api/analytics/visit'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -60,7 +60,7 @@ export default function Storefront() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch(apiUrl('/api/products'));
       const data = await res.json();
       if (Array.isArray(data)) {
         setProducts(data);
@@ -248,7 +248,7 @@ export default function Storefront() {
                       />
                       {!product.inStock && (
                         <span className="absolute left-2.5 top-2.5 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
-                          Tugagan
+                          Qolmadi
                         </span>
                       )}
                     </div>

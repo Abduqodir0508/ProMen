@@ -128,7 +128,7 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
       </div>
 
       {/* Controls & Active Item Info */}
-      <div className="relative z-10 mt-3 flex items-center justify-between gap-2">
+      <div className="relative z-10 mt-3 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={goPrev}
@@ -144,13 +144,23 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
         </button>
 
         <div className="min-w-0 flex-1 text-center">
-          <p
-            className="text-xs font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--text-muted)' }}
+          <div className="flex items-center justify-center gap-2">
+            <p
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {active.category}
+            </p>
+            {!active.inStock && (
+              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-semibold text-red-800">
+                Qolmadi
+              </span>
+            )}
+          </div>
+          <h2
+            onClick={() => onSelectProduct(active)}
+            className="font-editorial mt-1 line-clamp-2 cursor-pointer text-xl font-semibold leading-tight sm:text-2xl"
           >
-            {active.category}
-          </p>
-          <h2 className="font-editorial mt-0.5 truncate text-2xl font-semibold leading-tight">
             {active.name}
           </h2>
           <p className="mt-1 text-base font-bold">{formatUZS(active.price)}</p>

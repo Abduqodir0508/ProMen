@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Lock,
@@ -14,8 +14,9 @@ import {
   Users,
   Eye,
   TrendingUp,
+  AlertCircle,
 } from 'lucide-react';
-import { CATEGORIES, formatUZS, getImageUrl, getTelegramWebApp } from '../utils/format';
+import { CATEGORIES, formatUZS, getImageUrl, getTelegramWebApp, apiUrl } from '../utils/format';
 
 const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c !== 'All');
 const ORDER_STATUSES = ['New', 'Confirmed', 'Shipped', 'Delivered'];
@@ -47,10 +48,22 @@ export default function Admin() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [editingName, setEditingName] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [toast, setToast] = useState(null); // { type: 'success' | 'error', text: string }
+
+  const formRef = useRef(null);
+  const titleInputRef = useRef(null);
+
+  const showToast = (type, text) => {
+    setToast({ type, text });
+    setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 4000);
+  };
 
   const getAuthHeaders = (codeOverride) => {
     const headers = {};
@@ -78,7 +91,7 @@ export default function Admin() {
     setAuthError('');
     setAuthChecking(true);
     try {
-      const res = await fetch('/api/admin/verify', {
+      const res = await fetch(apiUrl('/api/admin/verify'), {
         method: 'POST',
         headers: getAuthHeaders(code),
       });
@@ -106,9 +119,9 @@ export default function Admin() {
     try {
       const headers = getAuthHeaders(code);
       const [statsRes, prodRes, ordRes] = await Promise.all([
-        fetch('/api/analytics/stats', { headers }),
-        fetch('/api/products?all=true'),
-        fetch('/api/orders', { headers }),
+        fetch(apiUrl('/api/analytics/stats'), { headers }),
+        fetch(apiUrl('/api/products?all=true')),
+        fetch(apiUrl('/api/orders'), { headers }),
       ]);
       const statsData = await statsRes.json();
       const prodData = await prodRes.json();
@@ -117,7 +130,7 @@ export default function Admin() {
       if (Array.isArray(prodData)) setProducts(prodData);
       if (Array.isArray(ordData)) setOrders(ordData);
     } catch (err) {
-      console.error(err);
+      showToast('error', `Ma’lumotlarni yuklashda xato: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -136,7 +149,7 @@ export default function Admin() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const res = await fetch('/api/upload', {
+      const res = await fetch(apiUrl('/api/upload'), {
         method: 'POST',
         headers: getAuthHeaders(),
         body: fd,
@@ -144,8 +157,9 @@ export default function Admin() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Yuklashda xato');
       setForm((prev) => ({ ...prev, image: data.url }));
+      showToast('success', 'Rasm muvaffaqiyatli yuklandi');
     } catch (err) {
-      alert(err.message);
+      showToast('error', err.message);
     } finally {
       setUploading(false);
     }
@@ -166,13 +180,19 @@ export default function Admin() {
     }));
   };
 
+  const handleCancelForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setEditingName('');
+    setForm(emptyForm);
+  };
+
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
 
     try {
-      const url = editingId ? `/api/products/${editingId}` : '/api/products';
+      const url = editingId ? apiUrl(`/api/products/${editingId}`) : apiUrl('/api/products');
       const method = editingId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -194,13 +214,12 @@ export default function Admin() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Saqlashda xatolik');
 
-      setShowForm(false);
-      setEditingId(null);
-      setForm(emptyForm);
-      setMessage(editingId ? 'Mahsulot yangilandi' : 'Yangi mahsulot qo‘shildi');
+      const wasEditing = Boolean(editingId);
+      handleCancelForm();
+      showToast('success', wasEditing ? 'Mahsulot yangilandi' : 'Yangi mahsulot qo‘shildi');
       await loadData();
     } catch (err) {
-      alert(err.message);
+      showToast('error', err.message);
     } finally {
       setSaving(false);
     }
@@ -208,6 +227,7 @@ export default function Admin() {
 
   const handleEdit = (product) => {
     setEditingId(product._id);
+    setEditingName(product.name);
     setForm({
       name: product.name,
       description: product.description || '',
@@ -220,44 +240,83 @@ export default function Admin() {
       featured: Boolean(product.featured),
     });
     setShowForm(true);
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      titleInputRef.current?.focus();
+    }, 60);
   };
 
-  const handleToggleStock = async (id) => {
-    const res = await fetch(`/api/products/${id}/toggle`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      const updated = await res.json();
-      setProducts((prev) => prev.map((p) => (p._id === id ? updated : p)));
+  const handleToggleStock = async (product) => {
+    const nextState = !product.inStock;
+    // Optimistic update
+    setProducts((prev) =>
+      prev.map((p) => (p._id === product._id ? { ...p, inStock: nextState } : p))
+    );
+
+    try {
+      const res = await fetch(apiUrl(`/api/products/${product._id}`), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ inStock: nextState }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Holatni o‘zgartirib bo‘lmadi');
+
+      setProducts((prev) => prev.map((p) => (p._id === product._id ? data : p)));
+      showToast(
+        'success',
+        `${product.name}: ${data.inStock ? 'Qoldi' : 'Qolmadi'} deb belgilandi`
+      );
+    } catch (err) {
+      // Rollback
+      setProducts((prev) =>
+        prev.map((p) => (p._id === product._id ? { ...p, inStock: product.inStock } : p))
+      );
+      showToast('error', err.message);
     }
   };
 
   const handleDeleteProduct = async (id) => {
-    if (!window.confirm('Ushbu mahsulotni o‘chirmoqchimisiz?')) return;
-    const res = await fetch(`/api/products/${id}`, {
-      method: 'DELETE',
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(apiUrl(`/api/products/${id}`), {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'O‘chirishda xatolik');
+
+      setConfirmDeleteId(null);
       setProducts((prev) => prev.filter((p) => p._id !== id));
+      showToast('success', 'Mahsulot o‘chirildi');
       loadData();
+    } catch (err) {
+      setConfirmDeleteId(null);
+      showToast('error', err.message);
     }
   };
 
   const handleUpdateOrderStatus = async (orderId, status) => {
-    const res = await fetch(`/api/orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeaders(),
-      },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      const updated = await res.json();
-      setOrders((prev) => prev.map((o) => (o._id === orderId ? updated : o)));
+    try {
+      const res = await fetch(apiUrl(`/api/orders/${orderId}/status`), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Holatni yangilab bo‘lmadi');
+
+      setOrders((prev) => prev.map((o) => (o._id === orderId ? data : o)));
+      showToast('success', `Buyurtma holati "${status}" ga o‘zgartirildi`);
       loadData();
+    } catch (err) {
+      showToast('error', err.message);
     }
   };
 
@@ -334,7 +393,30 @@ export default function Admin() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-20 pt-5">
+    <div className="mx-auto max-w-3xl px-4 pb-24 pt-5">
+      {/* Floating Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 left-1/2 z-50 flex w-[92%] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg ${
+            toast.type === 'error'
+              ? 'border-red-300 bg-red-50 text-red-800'
+              : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {toast.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <Check className="h-4 w-4 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+          <button type="button" onClick={() => setToast(null)} className="cursor-pointer p-1">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
@@ -441,45 +523,66 @@ export default function Admin() {
         </div>
       )}
 
-      {message && (
-        <div className="mb-4 flex items-center justify-between rounded-xl bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700">
-          <span>{message}</span>
-          <button type="button" onClick={() => setMessage('')} className="cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       {tab === 'products' && (
         <div className="space-y-4">
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() => {
-                setEditingId(null);
-                setForm(emptyForm);
-                setShowForm((s) => !s);
+                if (showForm) {
+                  handleCancelForm();
+                } else {
+                  setEditingId(null);
+                  setEditingName('');
+                  setForm(emptyForm);
+                  setShowForm(true);
+                  setTimeout(() => titleInputRef.current?.focus(), 60);
+                }
               }}
               className="flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-xl px-5 text-sm font-semibold"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
             >
-              <Plus className="h-4 w-4" />
-              {showForm ? 'Yopish' : 'Yangi mahsulot'}
+              {showForm ? (
+                <>
+                  <X className="h-4 w-4" />
+                  <span>Formani yopish</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>Yangi mahsulot qo‘shish</span>
+                </>
+              )}
             </button>
           </div>
 
           {showForm && (
             <form
+              ref={formRef}
               onSubmit={handleSaveProduct}
-              className="space-y-3.5 rounded-2xl border p-5"
+              className="scroll-mt-24 space-y-3.5 rounded-2xl border p-5"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 borderColor: 'var(--border-hairline)',
               }}
             >
-              <h3 className="text-base font-semibold">
-                {editingId ? 'Mahsulotni tahrirlash' : 'Yangi mahsulot qo‘shish'}
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-semibold">
+                  {editingId
+                    ? `Mahsulotni tahrirlash: ${editingName}`
+                    : 'Yangi mahsulot qo‘shish'}
+                </h3>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={handleCancelForm}
+                    className="min-h-[36px] cursor-pointer rounded-lg border px-3 text-xs font-medium"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    Bekor qilish
+                  </button>
+                )}
+              </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -487,6 +590,7 @@ export default function Admin() {
                     Nomi *
                   </label>
                   <input
+                    ref={titleInputRef}
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -613,7 +717,7 @@ export default function Admin() {
                       checked={form.inStock}
                       onChange={(e) => setForm({ ...form, inStock: e.target.checked })}
                     />
-                    Sotuvda mavjud
+                    Sotuvda mavjud (Qoldi)
                   </label>
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
                     <input
@@ -628,7 +732,7 @@ export default function Admin() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-5 text-sm font-semibold"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-5 text-sm font-semibold disabled:opacity-50"
                   style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
                 >
                   <Check className="h-4 w-4" />
@@ -647,63 +751,89 @@ export default function Admin() {
               {products.map((product) => (
                 <div
                   key={product._id}
-                  className="flex items-center gap-3.5 rounded-2xl border p-3.5"
+                  className="flex flex-col gap-3 rounded-2xl border p-3.5 sm:flex-row sm:items-center"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-hairline)',
                   }}
                 >
-                  <img
-                    src={getImageUrl(product.image)}
-                    alt={product.name}
-                    className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                    style={{ backgroundColor: 'var(--bg-card-muted)' }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="truncate text-sm font-semibold">{product.name}</h4>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          product.inStock
-                            ? 'bg-emerald-500/15 text-emerald-700'
-                            : 'bg-red-500/15 text-red-600'
-                        }`}
-                      >
-                        {product.inStock ? 'Bor' : 'Tugagan'}
-                      </span>
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <img
+                      src={getImageUrl(product.image)}
+                      alt={product.name}
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      style={{ backgroundColor: 'var(--bg-card-muted)' }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="truncate text-sm font-semibold">{product.name}</h4>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            product.inStock
+                              ? 'bg-emerald-500/15 text-emerald-700'
+                              : 'bg-red-500/15 text-red-600'
+                          }`}
+                        >
+                          {product.inStock ? 'Qoldi' : 'Qolmadi'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {product.category} • {formatUZS(product.price)}
+                      </p>
                     </div>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {product.category} • {formatUZS(product.price)}
-                    </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => handleToggleStock(product._id)}
-                      className="min-h-[40px] cursor-pointer rounded-lg border px-2.5 text-xs font-medium"
-                      style={{ borderColor: 'var(--border-hairline)' }}
+                      onClick={() => handleToggleStock(product)}
+                      className="min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        backgroundColor: 'var(--bg-secondary)',
+                      }}
                     >
-                      {product.inStock ? 'O‘chirish' : 'Yoqish'}
+                      {product.inStock ? 'Qolmadi' : 'Qoldi'}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleEdit(product)}
-                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border"
+                      className="flex min-h-[40px] cursor-pointer items-center gap-1 rounded-lg border px-3 text-xs font-medium"
                       style={{ borderColor: 'var(--border-hairline)' }}
-                      aria-label="Tahrirlash"
                     >
-                      <Edit3 className="h-4 w-4" />
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Tahrirlash</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(product._id)}
-                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border text-red-600"
-                      style={{ borderColor: 'var(--border-hairline)' }}
-                      aria-label="O‘chirish"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+
+                    {confirmDeleteId === product._id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(product._id)}
+                          className="min-h-[40px] cursor-pointer rounded-lg bg-red-600 px-3 text-xs font-semibold text-white"
+                        >
+                          Tasdiqlash
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[40px] cursor-pointer rounded-lg border px-2.5 text-xs"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          Bekor
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(product._id)}
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border text-red-600"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                        aria-label="O‘chirish"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

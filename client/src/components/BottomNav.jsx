@@ -3,7 +3,7 @@ import { Store, ShoppingBag, PhoneCall } from 'lucide-react';
 export default function BottomNav({ activeTab, onSelectTab, cartCount, onOpenCart }) {
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur-md"
+      className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       style={{
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-hairline)',

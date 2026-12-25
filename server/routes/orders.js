@@ -1,5 +1,7 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Order from '../models/Order.js';
+import { connectDB } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { sendOrderNotification } from '../services/telegramNotifier.js';
 
@@ -11,8 +13,22 @@ function generateOrderNumber() {
   return `PM-${ts}${rand}`;
 }
 
+async function ensureDBOr503(res) {
+  try {
+    await connectDB();
+    return true;
+  } catch (err) {
+    res.status(503).json({
+      error: `Ma’lumotlar bazasiga (MongoDB) ulanib bo‘lmadi: ${err.message}`,
+    });
+    return false;
+  }
+}
+
 // POST /api/orders (Customer checkout)
 router.post('/', async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+
   try {
     const { customerName, phone, region, address, items, telegramUser } = req.body;
 
@@ -35,7 +51,9 @@ router.post('/', async (req, res) => {
       address: (address || '').trim(),
       telegramUser: telegramUser || {},
       items: items.map((item) => ({
-        productId: item.productId || item._id,
+        productId: mongoose.isValidObjectId(item.productId || item._id)
+          ? item.productId || item._id
+          : undefined,
         name: item.name,
         price: Number(item.price),
         size: String(item.size),
@@ -46,7 +64,6 @@ router.post('/', async (req, res) => {
       status: 'New',
     });
 
-    // Fire Telegram notification (non-blocking for response if Telegram is slow)
     const notifyResult = await sendOrderNotification(order);
 
     res.status(201).json({
@@ -60,6 +77,8 @@ router.post('/', async (req, res) => {
 
 // GET /api/orders (Admin)
 router.get('/', requireAdmin, async (_req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+
   try {
     const orders = await Order.find().sort({ createdAt: -1 });
     res.json(orders);
@@ -70,6 +89,11 @@ router.get('/', requireAdmin, async (_req, res) => {
 
 // PATCH /api/orders/:id/status (Admin)
 router.patch('/:id/status', requireAdmin, async (req, res) => {
+  if (!(await ensureDBOr503(res))) return;
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ error: 'Noto‘g‘ri buyurtma ID' });
+  }
+
   try {
     const { status } = req.body;
     const allowed = ['New', 'Confirmed', 'Shipped', 'Delivered'];

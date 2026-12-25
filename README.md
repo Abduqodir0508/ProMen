@@ -60,3 +60,17 @@ Brauzerda `http://localhost:5173/admin` sahifasini oching va `.env` dagi `ADMIN_
 
 - Telefon: `+998931604000`
 - Telegram: `@Pro_MEN1` / `@promen_uz`
+
+
+## Muammolarni hal qilish (`products.insertOne() buffering timed out`)
+
+Agar serverda `Operation products.insertOne() buffering timed out after 10000ms` yoki `503 MongoDB ulanmadi` xatosi chiqsa:
+
+1. **MongoDB Atlas IP Whitelist (`Network Access`):**
+   - MongoDB Atlas -> **Network Access** bo‘limiga kiring va **`0.0.0.0/0`** (Allow access from anywhere) ni qo‘shing (ayniqsa Render / Vercel / dinamik IP ishlatilganda shart).
+2. **`MONGODB_URI` paroli va baza nomi:**
+   - Parolda maxsus belgilar (`@`, `:`, `/`, `?`, `#`) bo‘lsa, URL-encode qiling.
+   - Ulanish havolasida baza nomi ko‘rsatilganligini tekshiring: `.../promen_uz?retryWrites=true&w=majority`.
+   - Agar lokal provayder `mongodb+srv://` (DNS SRV) so‘rovini bloklasa (`querySrv ECONNREFUSED`), Atlas’dan oddiy `mongodb://` (standard connection string) formatini oling yoki DNS ni `8.8.8.8` / `1.1.1.1` ga o‘zgartiring.
+3. **Render / Serverless Cold Start:**
+   - Bepul tariflarda server uyqudan uyg‘onishi 15–30 soniya olishi mumkin. `/api/health` endpointi orqali MongoDB ulanish holatini (`dbConnected: true`) tekshiring.
