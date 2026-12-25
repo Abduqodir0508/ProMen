@@ -72,11 +72,13 @@ export default function CartDrawer({
             : {},
           items: cart.map((item) => ({
             productId: item._id,
-            name: item.name,
+            title: item.title,
             price: item.price,
             size: item.size,
+            colorName: item.colorName || '',
+            colorHex: item.colorHex || '#111827',
             quantity: item.quantity,
-            image: item.image,
+            coverRef: item.coverRef || '',
           })),
         }),
       });
@@ -102,7 +104,7 @@ export default function CartDrawer({
       onClick={handleClose}
     >
       <div
-        className="flex h-[100dvh] w-full max-w-md flex-col sm:border-l sm:rounded-l-3xl"
+        className="flex h-[100dvh] w-full max-w-md flex-col sm:rounded-l-3xl sm:border-l"
         style={{
           backgroundColor: 'var(--bg-secondary)',
           borderColor: 'var(--border-hairline)',
@@ -136,7 +138,7 @@ export default function CartDrawer({
           <button
             type="button"
             onClick={handleClose}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border"
             style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-card)' }}
           >
             <X className="h-4 w-4" />
@@ -158,7 +160,7 @@ export default function CartDrawer({
                 Buyurtma raqami: <strong style={{ color: 'var(--text-primary)' }}>{createdOrder.orderNumber}</strong>
               </p>
               <p className="mt-3 max-w-xs text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Tez orada menejerimiz (@Pro_MEN1) siz bilan bog‘lanib, yetkazib berishni tasdiqlaydi.
+                Tez orada menejerimiz siz bilan bog‘lanib, yetkazib berishni tasdiqlaydi.
               </p>
               <div
                 className="mt-6 w-full rounded-2xl border p-4 text-left text-sm"
@@ -176,7 +178,7 @@ export default function CartDrawer({
               <button
                 type="button"
                 onClick={handleClose}
-                className="mt-6 w-full cursor-pointer rounded-2xl py-3.5 text-sm font-semibold"
+                className="mt-6 min-h-[48px] w-full cursor-pointer rounded-2xl text-sm font-semibold"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
               >
                 Do‘konga qaytish
@@ -203,7 +205,7 @@ export default function CartDrawer({
             <div className="space-y-3">
               {cart.map((item) => (
                 <div
-                  key={`${item._id}-${item.size}`}
+                  key={`${item._id}-${item.size}-${item.colorName || ''}`}
                   className="flex gap-3 rounded-2xl border p-3"
                   style={{
                     backgroundColor: 'var(--bg-card)',
@@ -211,22 +213,31 @@ export default function CartDrawer({
                   }}
                 >
                   <img
-                    src={getImageUrl(item.image)}
-                    alt={item.name}
+                    src={getImageUrl(item.coverRef)}
+                    alt={item.title}
                     className="h-20 w-20 shrink-0 rounded-xl object-cover"
                     style={{ backgroundColor: 'var(--bg-card-muted)' }}
                   />
                   <div className="flex flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-sm font-medium leading-snug">{item.name}</h4>
-                        <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                          O‘lcham: {item.size}
-                        </p>
+                        <h4 className="text-sm font-semibold leading-snug">{item.title}</h4>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                          {item.colorName && (
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="h-3 w-3 rounded-full border border-black/15"
+                                style={{ backgroundColor: item.colorHex || '#111827' }}
+                              />
+                              {item.colorName}
+                            </span>
+                          )}
+                          <span>• O‘lcham: {item.size}</span>
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(item._id, item.size)}
+                        onClick={() => onRemoveItem(item._id, item.size, item.colorName)}
                         className="cursor-pointer p-1 opacity-60 hover:opacity-100"
                         aria-label="O‘chirish"
                       >
@@ -235,7 +246,7 @@ export default function CartDrawer({
                     </div>
 
                     <div className="mt-2 flex items-center justify-between">
-                      <span className="text-sm font-semibold">
+                      <span className="text-sm font-bold">
                         {formatUZS(item.price * item.quantity)}
                       </span>
                       <div
@@ -244,18 +255,18 @@ export default function CartDrawer({
                       >
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(item._id, item.size, -1)}
-                          className="cursor-pointer p-0.5"
+                          onClick={() => onUpdateQty(item._id, item.size, item.colorName, -1)}
+                          className="cursor-pointer p-1"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="min-w-[18px] text-center text-xs font-medium">
+                        <span className="min-w-[18px] text-center text-xs font-semibold">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(item._id, item.size, 1)}
-                          className="cursor-pointer p-0.5"
+                          onClick={() => onUpdateQty(item._id, item.size, item.colorName, 1)}
+                          className="cursor-pointer p-1"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -285,7 +296,7 @@ export default function CartDrawer({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Masalan: Jasur Karimov"
-                  className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                  className="min-h-[48px] w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-hairline)',
@@ -304,7 +315,7 @@ export default function CartDrawer({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+998 90 123 45 67"
-                  className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                  className="min-h-[48px] w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-hairline)',
@@ -320,7 +331,7 @@ export default function CartDrawer({
                 <select
                   value={region}
                   onChange={(e) => setRegion(e.target.value)}
-                  className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                  className="min-h-[48px] w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-hairline)',
@@ -369,14 +380,14 @@ export default function CartDrawer({
               <span className="text-sm" style={{ color: 'var(--text-muted)' }}>
                 Jami summa
               </span>
-              <span className="text-lg font-semibold">{formatUZS(totalUZS)}</span>
+              <span className="text-lg font-bold">{formatUZS(totalUZS)}</span>
             </div>
 
             {step === 'cart' ? (
               <button
                 type="button"
                 onClick={() => setStep('checkout')}
-                className="w-full cursor-pointer rounded-2xl py-3.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                className="min-h-[48px] w-full cursor-pointer rounded-2xl text-sm font-semibold transition-opacity hover:opacity-90"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
               >
                 Buyurtma berish
@@ -386,7 +397,7 @@ export default function CartDrawer({
                 type="submit"
                 form="checkout-form"
                 disabled={submitting}
-                className="w-full cursor-pointer rounded-2xl py-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="min-h-[48px] w-full cursor-pointer rounded-2xl text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
               >
                 {submitting ? 'Yuborilmoqda...' : 'Buyurtmani tasdiqlash'}

@@ -1,6 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Truck, Phone, ShoppingBag, Check } from 'lucide-react';
-import { CATEGORIES, formatUZS, getImageUrl, getTelegramWebApp, apiUrl } from '../utils/format';
+import {
+  CATEGORIES,
+  formatUZS,
+  getImageUrl,
+  getTelegramWebApp,
+  getProductTitle,
+  getProductCover,
+  apiUrl,
+} from '../utils/format';
 import HeroShowcase from '../components/HeroShowcase';
 import ProductModal from '../components/ProductModal';
 import CartDrawer from '../components/CartDrawer';
@@ -81,26 +89,31 @@ export default function Storefront() {
     return products.filter((p) => {
       const matchCategory = category === 'All' || p.category === category;
       const q = search.trim().toLowerCase();
+      const title = getProductTitle(p).toLowerCase();
       const matchSearch =
         !q ||
-        p.name.toLowerCase().includes(q) ||
+        title.includes(q) ||
         (p.description || '').toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q);
       return matchCategory && matchSearch;
     });
   }, [products, category, search]);
 
-  const handleAddToCart = (product, size) => {
-    const chosenSize =
-      size ||
-      product.sizes?.[0] ||
-      (product.category === 'Poyabzal' ? '42' : 'L');
+  const handleAddToCart = (product, size, variant) => {
+    const chosenSize = size || product.sizes?.[0] || 'M';
+    const chosenVariant = variant || product.variants?.[0] || null;
+    const colorName = chosenVariant?.name || '';
+    const colorHex = chosenVariant?.hex || '#111827';
+    const coverRef = chosenVariant?.refs?.[0] || getProductCover(product);
+    const title = getProductTitle(product);
 
     setCart((prev) => {
-      const existing = prev.find((i) => i._id === product._id && i.size === chosenSize);
+      const existing = prev.find(
+        (i) => i._id === product._id && i.size === chosenSize && (i.colorName || '') === colorName
+      );
       if (existing) {
         return prev.map((i) =>
-          i._id === product._id && i.size === chosenSize
+          i._id === product._id && i.size === chosenSize && (i.colorName || '') === colorName
             ? { ...i, quantity: i.quantity + 1 }
             : i
         );
@@ -109,10 +122,12 @@ export default function Storefront() {
         ...prev,
         {
           _id: product._id,
-          name: product.name,
+          title,
           price: product.price,
-          image: product.image,
+          coverRef,
           size: chosenSize,
+          colorName,
+          colorHex,
           quantity: 1,
         },
       ];
@@ -122,11 +137,11 @@ export default function Storefront() {
     setTimeout(() => setJustAddedId(null), 900);
   };
 
-  const handleUpdateQty = (id, size, delta) => {
+  const handleUpdateQty = (id, size, colorName, delta) => {
     setCart((prev) =>
       prev
         .map((item) =>
-          item._id === id && item.size === size
+          item._id === id && item.size === size && (item.colorName || '') === (colorName || '')
             ? { ...item, quantity: item.quantity + delta }
             : item
         )
@@ -134,8 +149,13 @@ export default function Storefront() {
     );
   };
 
-  const handleRemoveItem = (id, size) => {
-    setCart((prev) => prev.filter((item) => !(item._id === id && item.size === size)));
+  const handleRemoveItem = (id, size, colorName) => {
+    setCart((prev) =>
+      prev.filter(
+        (item) =>
+          !(item._id === id && item.size === size && (item.colorName || '') === (colorName || ''))
+      )
+    );
   };
 
   const totalItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -144,7 +164,6 @@ export default function Storefront() {
     <div className="mx-auto max-w-3xl px-4 pb-28 pt-4">
       {activeTab === 'shop' ? (
         <>
-          {/* Hero Showcase Carousel */}
           {!loading && heroProducts.length > 0 && (
             <HeroShowcase
               products={heroProducts}
@@ -153,7 +172,6 @@ export default function Storefront() {
             />
           )}
 
-          {/* Search bar */}
           <div className="relative mb-4">
             <Search
               className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2"
@@ -173,7 +191,6 @@ export default function Storefront() {
             />
           </div>
 
-          {/* Pill Category Tabs */}
           <div className="no-scrollbar mb-6 flex gap-2.5 overflow-x-auto pb-1">
             {CATEGORIES.map((cat) => {
               const active = category === cat;
@@ -195,7 +212,6 @@ export default function Storefront() {
             })}
           </div>
 
-          {/* Below-the-Fold Product Grid */}
           {loading ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -226,6 +242,7 @@ export default function Storefront() {
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {filteredProducts.map((product) => {
                 const isAdded = justAddedId === product._id;
+                const title = getProductTitle(product);
                 return (
                   <div
                     key={product._id}
@@ -241,8 +258,8 @@ export default function Storefront() {
                       style={{ backgroundColor: 'var(--bg-card-muted)' }}
                     >
                       <img
-                        src={getImageUrl(product.image)}
-                        alt={product.name}
+                        src={getImageUrl(getProductCover(product))}
+                        alt={title}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                       />
@@ -265,8 +282,22 @@ export default function Storefront() {
                           {product.category}
                         </p>
                         <h3 className="mt-1 line-clamp-1 text-base font-semibold">
-                          {product.name}
+                          {title}
                         </h3>
+
+                        {product.variants?.length > 0 && (
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            {product.variants.slice(0, 5).map((v, idx) => (
+                              <span
+                                key={`${v.name}-${idx}`}
+                                title={v.name}
+                                className="h-3.5 w-3.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: v.hex || '#111827' }}
+                              />
+                            ))}
+                          </div>
+                        )}
+
                         {product.sizes?.length > 0 && (
                           <p className="mt-1 truncate text-xs" style={{ color: 'var(--text-muted)' }}>
                             O‘lcham: {product.sizes.join(', ')}
@@ -307,7 +338,6 @@ export default function Storefront() {
           )}
         </>
       ) : (
-        /* Contact & Delivery Tab */
         <div className="space-y-4">
           <div
             className="rounded-3xl border p-6"

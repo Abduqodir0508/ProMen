@@ -6,7 +6,7 @@ const orderItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Product',
     },
-    name: {
+    title: {
       type: String,
       required: true,
     },
@@ -18,12 +18,20 @@ const orderItemSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    colorName: {
+      type: String,
+      default: '',
+    },
+    colorHex: {
+      type: String,
+      default: '#111827',
+    },
     quantity: {
       type: Number,
       required: true,
       min: 1,
     },
-    image: {
+    coverRef: {
       type: String,
       default: '',
     },

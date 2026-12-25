@@ -9,6 +9,7 @@ import productRoutes from './routes/products.js';
 import orderRoutes from './routes/orders.js';
 import uploadRoutes from './routes/upload.js';
 import analyticsRoutes from './routes/analytics.js';
+import mediaRoutes from './routes/media.js';
 import Product from './models/Product.js';
 import { starterProducts } from './seedData.js';
 import { uploadsDir } from './middleware/upload.js';
@@ -65,6 +66,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/media', mediaRoutes);
 
 // Global error handler (including Multer errors)
 app.use((err, _req, res, _next) => {

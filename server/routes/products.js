@@ -1,12 +1,10 @@
-import fs from 'fs';
-import path from 'path';
 import express from 'express';
 import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import { connectDB } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
-import { uploadsDir } from '../middleware/upload.js';
 import { starterProducts } from '../seedData.js';
+import { storageLimits, isForbiddenBinaryRef } from '../config/storageLimits.js';
 
 const router = express.Router();
 
@@ -30,7 +28,36 @@ function validateObjectId(id, res) {
   return true;
 }
 
-// GET /api/products?category=...&search=...&all=true
+function sanitizeVariants(variants = []) {
+  if (!Array.isArray(variants)) return [];
+  return variants
+    .map((v) => {
+      const name = String(v?.name || '').trim().slice(0, 30);
+      const hex = String(v?.hex || '#111827').trim().slice(0, 9) || '#111827';
+      const refs = Array.isArray(v?.refs)
+        ? v.refs
+            .map((r) => String(r || '').trim())
+            .filter((r) => r && !isForbiddenBinaryRef(r))
+            .slice(0, storageLimits.maxImagesPerVariant)
+        : [];
+      return { name, hex, refs };
+    })
+    .filter((v) => v.name);
+}
+
+function hasForbiddenBinary(body) {
+  if (body.coverRef && isForbiddenBinaryRef(body.coverRef)) return true;
+  if (Array.isArray(body.variants)) {
+    for (const v of body.variants) {
+      if (Array.isArray(v?.refs) && v.refs.some(isForbiddenBinaryRef)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// GET /api/products
 router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
@@ -38,7 +65,6 @@ router.get('/', async (req, res) => {
     try {
       await connectDB();
     } catch {
-      // Graceful fallback to starter catalog if DB is temporarily unreachable
       let fallback = starterProducts.map((item, idx) => ({
         ...item,
         _id: `starter-${idx + 1}`,
@@ -51,7 +77,7 @@ router.get('/', async (req, res) => {
         const q = search.trim().toLowerCase();
         fallback = fallback.filter(
           (p) =>
-            p.name.toLowerCase().includes(q) ||
+            p.title.toLowerCase().includes(q) ||
             (p.description || '').toLowerCase().includes(q) ||
             p.category.toLowerCase().includes(q)
         );
@@ -59,11 +85,10 @@ router.get('/', async (req, res) => {
       return res.json(fallback);
     }
 
-    // Auto-seed if collection is empty
     const totalCount = await Product.countDocuments();
     if (totalCount === 0) {
       await Product.insertMany(starterProducts);
-      console.log('[Auto-Seed] Boshlang‘ich 7 ta mahsulot avtomatik qo‘shildi.');
+      console.log('[Auto-Seed] Boshlang‘ich mahsulotlar avtomatik qo‘shildi.');
     }
 
     const filter = {};
@@ -73,7 +98,7 @@ router.get('/', async (req, res) => {
 
     if (search && search.trim()) {
       const regex = new RegExp(search.trim(), 'i');
-      filter.$or = [{ name: regex }, { description: regex }, { category: regex }];
+      filter.$or = [{ title: regex }, { description: regex }, { category: regex }];
     }
 
     const products = await Product.find(filter).sort({ featured: -1, createdAt: -1 });
@@ -104,20 +129,36 @@ router.post('/', requireAdmin, async (req, res) => {
   if (!(await ensureDBOr503(res))) return;
 
   try {
+    if (hasForbiddenBinary(req.body)) {
+      return res.status(400).json({
+        error: 'Base64 yoki data:image formati taqiqlangan. Faqat qisqa URL yoki file_id kiriting.',
+      });
+    }
+
     const {
+      title,
       name,
       description,
       price,
       category,
       sizes,
+      coverRef,
       image,
+      sourceRef,
+      variants,
       watermarkLabel,
       inStock,
       featured,
     } = req.body;
 
-    if (!name || price === undefined || !category || !image) {
-      return res.status(400).json({ error: 'Nomi, narxi, kategoriyasi va rasmi majburiy' });
+    const finalTitle = String(title || name || '').trim();
+    const cleanVariants = sanitizeVariants(variants);
+    const finalCover = String(
+      coverRef || image || cleanVariants[0]?.refs?.[0] || ''
+    ).trim();
+
+    if (!finalTitle || price === undefined || !finalCover) {
+      return res.status(400).json({ error: 'Nomi, narxi va asosiy rasm havolasi majburiy' });
     }
 
     const normalizedSizes = Array.isArray(sizes)
@@ -127,21 +168,18 @@ router.post('/', requireAdmin, async (req, res) => {
           .map((s) => s.trim())
           .filter(Boolean);
 
-    const defaultSizes =
-      category === 'Poyabzal'
-        ? ['40', '41', '42', '43', '44', '45']
-        : category === 'Kepka & Shapka'
-        ? ['Universal']
-        : ['S', 'M', 'L', 'XL', 'XXL'];
-
     const product = await Product.create({
-      name: name.trim(),
-      description: (description || '').trim(),
+      title: finalTitle.slice(0, 120),
+      description: String(description || '').trim().slice(0, 300),
       price: Number(price),
-      category,
-      sizes: normalizedSizes.length > 0 ? normalizedSizes : defaultSizes,
-      image: image.trim(),
-      watermarkLabel: (watermarkLabel || name.trim().split(' ')[0] || 'PROMEN').toUpperCase(),
+      category: category || 'Sportivkalar',
+      sizes: normalizedSizes.length > 0 ? normalizedSizes : [...storageLimits.defaultSizes],
+      coverRef: finalCover.slice(0, storageLimits.maxRefLength),
+      sourceRef: String(sourceRef || '').trim().slice(0, 64),
+      variants: cleanVariants,
+      watermarkLabel: (watermarkLabel || finalTitle.split(' ')[0] || 'PROMEN')
+        .toUpperCase()
+        .slice(0, 20),
       inStock: inStock !== undefined ? Boolean(inStock) : true,
       featured: Boolean(featured),
     });
@@ -152,42 +190,48 @@ router.post('/', requireAdmin, async (req, res) => {
   }
 });
 
-// POST /api/products/from-bot (Admin forward-to-create from Telegram)
+// POST /api/products/from-bot (Compact forward-to-create with file_ids, zero binary in DB)
 router.post('/from-bot', requireAdmin, async (req, res) => {
   if (!(await ensureDBOr503(res))) return;
 
   try {
-    const { name, description, price, category, imageUrl, sizes } = req.body;
-
-    if (!name || !category || !imageUrl) {
-      return res.status(400).json({ error: 'Nomi, kategoriyasi va rasm havolasi majburiy' });
+    if (hasForbiddenBinary(req.body)) {
+      return res.status(400).json({ error: 'Base64/binary ma’lumot taqiqlangan' });
     }
 
-    const imgRes = await fetch(imageUrl);
-    if (!imgRes.ok) {
-      throw new Error('Telegram rasmini yuklab bo‘lmadi');
+    const {
+      title,
+      description,
+      price,
+      category,
+      sizes,
+      coverRef,
+      sourceRef,
+      variants,
+    } = req.body;
+
+    if (!title || !coverRef) {
+      return res.status(400).json({ error: 'Nomi va coverRef majburiy' });
     }
 
-    const buffer = Buffer.from(await imgRes.arrayBuffer());
-    const ext = path.extname(new URL(imageUrl).pathname) || '.jpg';
-    const filename = `tg-${Date.now()}${ext}`;
-    fs.writeFileSync(path.join(uploadsDir, filename), buffer);
-
-    const defaultSizes =
-      category === 'Poyabzal'
-        ? ['40', '41', '42', '43', '44', '45']
-        : category === 'Kepka & Shapka'
-        ? ['Universal']
-        : ['S', 'M', 'L', 'XL', 'XXL'];
+    const cleanVariants = sanitizeVariants(variants);
+    const normalizedSizes =
+      Array.isArray(sizes) && sizes.length > 0
+        ? sizes.map((s) => String(s).trim()).filter(Boolean)
+        : [...storageLimits.defaultSizes];
 
     const product = await Product.create({
-      name: name.trim(),
-      description: (description || '').trim(),
+      title: String(title).trim().slice(0, 120),
+      description: String(description || '').trim().slice(0, 300),
       price: Number(price || 0),
-      category,
-      sizes: Array.isArray(sizes) && sizes.length > 0 ? sizes : defaultSizes,
-      image: `/uploads/${filename}`,
-      watermarkLabel: (name.trim().split(' ')[0] || 'PROMEN').toUpperCase(),
+      category: category || 'Sportivkalar',
+      sizes: normalizedSizes,
+      coverRef: String(coverRef).trim().slice(0, storageLimits.maxRefLength),
+      sourceRef: String(sourceRef || '').trim().slice(0, 64),
+      variants: cleanVariants,
+      watermarkLabel: (String(title).trim().split(' ')[0] || 'PROMEN')
+        .toUpperCase()
+        .slice(0, 20),
       inStock: true,
       featured: true,
     });
@@ -204,30 +248,72 @@ router.put('/:id', requireAdmin, async (req, res) => {
   if (!validateObjectId(req.params.id, res)) return;
 
   try {
-    const updates = { ...req.body };
-
-    if (updates.sizes !== undefined) {
-      updates.sizes = Array.isArray(updates.sizes)
-        ? updates.sizes.map((s) => String(s).trim()).filter(Boolean)
-        : String(updates.sizes || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
+    if (hasForbiddenBinary(req.body)) {
+      return res.status(400).json({ error: 'Base64 yoki data:image formati taqiqlangan' });
     }
 
-    if (updates.price !== undefined) {
-      updates.price = Number(updates.price);
-    }
-
-    const product = await Product.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true,
-    });
-
+    const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ error: 'Mahsulot topilmadi' });
     }
 
+    const {
+      title,
+      name,
+      description,
+      price,
+      category,
+      sizes,
+      coverRef,
+      image,
+      sourceRef,
+      variants,
+      watermarkLabel,
+      inStock,
+      featured,
+    } = req.body;
+
+    if (title !== undefined || name !== undefined) {
+      product.title = String(title || name).trim().slice(0, 120);
+    }
+    if (description !== undefined) {
+      product.description = String(description).trim().slice(0, 300);
+    }
+    if (price !== undefined) {
+      product.price = Number(price);
+    }
+    if (category !== undefined) {
+      product.category = category;
+    }
+    if (sizes !== undefined) {
+      const normalized = Array.isArray(sizes)
+        ? sizes.map((s) => String(s).trim()).filter(Boolean)
+        : String(sizes || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+      product.sizes = normalized.length > 0 ? normalized : [...storageLimits.defaultSizes];
+    }
+    if (variants !== undefined) {
+      product.variants = sanitizeVariants(variants);
+    }
+    if (coverRef !== undefined || image !== undefined) {
+      product.coverRef = String(coverRef || image).trim().slice(0, storageLimits.maxRefLength);
+    }
+    if (sourceRef !== undefined) {
+      product.sourceRef = String(sourceRef).trim().slice(0, 64);
+    }
+    if (watermarkLabel !== undefined) {
+      product.watermarkLabel = String(watermarkLabel).trim().toUpperCase().slice(0, 20);
+    }
+    if (inStock !== undefined) {
+      product.inStock = Boolean(inStock);
+    }
+    if (featured !== undefined) {
+      product.featured = Boolean(featured);
+    }
+
+    await product.save();
     res.json(product);
   } catch (err) {
     res.status(400).json({ error: err.message });

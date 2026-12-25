@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
-import { formatUZS, getImageUrl } from '../utils/format';
+import { formatUZS, getImageUrl, getProductTitle, getProductCover } from '../utils/format';
 
 export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) {
   const [index, setIndex] = useState(0);
@@ -17,9 +17,10 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
   const prevItem = total > 1 ? products[prevIndex] : null;
   const nextItem = total > 1 ? products[nextIndex] : null;
 
+  const activeTitle = getProductTitle(active);
   const watermark =
     active.watermarkLabel ||
-    active.name?.split(' ')[0]?.toUpperCase() ||
+    activeTitle.split(' ')[0]?.toUpperCase() ||
     'PROMEN';
 
   const goPrev = () => setIndex((i) => i - 1);
@@ -74,8 +75,8 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
             }}
           >
             <img
-              src={getImageUrl(prevItem.image)}
-              alt={prevItem.name}
+              src={getImageUrl(getProductCover(prevItem))}
+              alt={getProductTitle(prevItem)}
               className="h-full w-full object-cover"
             />
           </button>
@@ -98,8 +99,8 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
           }}
         >
           <img
-            src={getImageUrl(active.image)}
-            alt={active.name}
+            src={getImageUrl(getProductCover(active))}
+            alt={activeTitle}
             className="h-full w-full object-cover"
             draggable={false}
           />
@@ -119,8 +120,8 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
             }}
           >
             <img
-              src={getImageUrl(nextItem.image)}
-              alt={nextItem.name}
+              src={getImageUrl(getProductCover(nextItem))}
+              alt={getProductTitle(nextItem)}
               className="h-full w-full object-cover"
             />
           </button>
@@ -161,7 +162,7 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
             onClick={() => onSelectProduct(active)}
             className="font-editorial mt-1 line-clamp-2 cursor-pointer text-xl font-semibold leading-tight sm:text-2xl"
           >
-            {active.name}
+            {activeTitle}
           </h2>
           <p className="mt-1 text-base font-bold">{formatUZS(active.price)}</p>
         </div>
@@ -193,7 +194,7 @@ export default function HeroShowcase({ products, onSelectProduct, onQuickAdd }) 
             color: 'var(--text-primary)',
           }}
         >
-          O‘lcham tanlash
+          O‘lcham / Rang tanlash
         </button>
         <button
           type="button"

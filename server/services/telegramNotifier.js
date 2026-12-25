@@ -25,8 +25,9 @@ export function formatOrderMessage(order) {
 
   order.items.forEach((item, idx) => {
     const subtotal = item.price * item.quantity;
+    const colorPart = item.colorName ? `${escapeHtml(item.colorName)}, ` : '';
     lines.push(
-      `${idx + 1}. ${escapeHtml(item.name)} (${escapeHtml(item.size)}) × ${item.quantity} — ${formatPriceUZS(subtotal)}`
+      `${idx + 1}. ${escapeHtml(item.title || item.name)} (${colorPart}${escapeHtml(item.size)}) × ${item.quantity} — ${formatPriceUZS(subtotal)}`
     );
   });
 

@@ -54,11 +54,13 @@ router.post('/', async (req, res) => {
         productId: mongoose.isValidObjectId(item.productId || item._id)
           ? item.productId || item._id
           : undefined,
-        name: item.name,
+        title: item.title || item.name,
         price: Number(item.price),
         size: String(item.size),
+        colorName: String(item.colorName || ''),
+        colorHex: String(item.colorHex || '#111827'),
         quantity: Number(item.quantity || 1),
-        image: item.image || '',
+        coverRef: item.coverRef || item.image || '',
       })),
       totalUZS,
       status: 'New',

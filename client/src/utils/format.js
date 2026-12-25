@@ -42,10 +42,19 @@ export function getTelegramWebApp() {
   return null;
 }
 
+export function getProductTitle(product) {
+  return product?.title || product?.name || 'Mahsulot';
+}
+
+export function getProductCover(product) {
+  return product?.coverRef || product?.image || product?.variants?.[0]?.refs?.[0] || '';
+}
+
 export function getImageUrl(src) {
   if (!src) return '/images/shoe-bone.svg';
-  if (src.startsWith('/uploads/') && API_BASE) {
-    return `${API_BASE}${src}`;
-  }
-  return src;
+  if (src.startsWith('http://') || src.startsWith('https://')) return src;
+  if (src.startsWith('/uploads/')) return apiUrl(src);
+  if (src.startsWith('/')) return src;
+  // Telegram file_id -> stream via backend proxy
+  return apiUrl(`/api/media/tg/${encodeURIComponent(src)}`);
 }
