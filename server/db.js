@@ -1,4 +1,12 @@
+import dns from 'dns';
 import mongoose from 'mongoose';
+
+// Ensure SRV lookups for mongodb+srv:// succeed even if local ISP DNS blocks SRV queries
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch {
+  // Ignore if unsupported in restricted runtime
+}
 
 let cached = globalThis._promenMongoose;
 if (!cached) {
