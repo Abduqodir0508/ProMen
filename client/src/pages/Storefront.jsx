@@ -8,6 +8,7 @@ import {
   getProductTitle,
   getProductCover,
   apiUrl,
+  DEMO_FALLBACK_PRODUCTS,
 } from '../utils/format';
 import HeroShowcase from '../components/HeroShowcase';
 import ProductModal from '../components/ProductModal';
@@ -69,12 +70,20 @@ export default function Storefront() {
     setLoading(true);
     try {
       const res = await fetch(apiUrl('/api/products'));
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        setProducts(DEMO_FALLBACK_PRODUCTS);
+        return;
+      }
       const data = await res.json();
-      if (Array.isArray(data)) {
+      if (Array.isArray(data) && data.length > 0) {
         setProducts(data);
+      } else {
+        setProducts(DEMO_FALLBACK_PRODUCTS);
       }
     } catch (err) {
-      console.error('Mahsulotlarni yuklashda xato:', err);
+      console.error('Mahsulotlarni yuklashda xato, demo katalog ko‘rsatilmoqda:', err);
+      setProducts(DEMO_FALLBACK_PRODUCTS);
     } finally {
       setLoading(false);
     }
